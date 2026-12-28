@@ -1,0 +1,198 @@
+body {
+	--sticky-heading-top-space: calc(-1 * var(--size-4-8));
+	--sticky-heading-bg-color: var(--background-primary);
+	--sticky-heading-level-width: 30px;
+}
+
+.obsidian-sticky-heading {
+	position: absolute;
+	top: 0;
+	width: 100%;
+	z-index: 1;
+}
+
+.obsidian-sticky-heading.markdown-rendered h1,
+.obsidian-sticky-heading.markdown-rendered h2,
+.obsidian-sticky-heading.markdown-rendered h3,
+.obsidian-sticky-heading.markdown-rendered h4,
+.obsidian-sticky-heading.markdown-rendered h5,
+.obsidian-sticky-heading.markdown-rendered h6 {
+	margin: 0;
+	font-size: 1.2rem;
+}
+
+.obsidian-sticky-heading.markdown-rendered h2 {
+	font-size: 1.1rem;
+}
+
+.obsidian-sticky-heading.markdown-rendered h3 {
+	font-size: 1rem;
+}
+
+.obsidian-sticky-heading.markdown-rendered h4 {
+	font-size: 0.9rem;
+}
+
+.obsidian-sticky-heading_inner {
+	max-width: calc(var(--max-width) + 8px);
+	width: calc(var(--line-width, var(--file-line-width, 0px)) + 8px);
+	margin-inline: var(--content-margin, auto) !important;
+	background-color: var(--sticky-heading-bg-color);
+	padding: 0 4px;
+	box-shadow: var(--sticky-heading-shadow-level);
+	position: relative;
+	display: flex;
+	flex-direction: column;
+}
+
+.obsidian-sticky-heading_inner > div:first-child {
+	margin-top: 6px;
+}
+
+.obsidian-sticky-heading_inner > div:last-child {
+	margin-bottom: 6px;
+}
+
+.obsidian-sticky-heading_level {
+	display: var(--sticky-heading-show-level);
+	flex: none;
+	box-sizing: border-box;
+	width: var(--sticky-heading-level-width);
+	margin-inline-start: calc(-1 * var(--sticky-heading-level-width));
+	font-weight: normal;
+	color: var(--text-faint);
+	font-size: 14px;
+	letter-spacing: normal;
+	/* optical correction: 1px above the shared baseline */
+	position: relative;
+	top: -1px;
+}
+
+.obsidian-sticky-heading_text {
+	flex: 1 1 auto;
+	min-width: 0;
+	cursor: pointer;
+}
+
+/* Every line of the bar has the same height, whatever the level of the heading. Long headings wrap.
+   The line belongs to _text (largest size); the heading is inline in it, so its own size does not change
+   the line, and the text and the h1-h6 label stand on the same baseline in every row. */
+
+.obsidian-sticky-heading .HyperMD-header {
+	flex: none;
+	min-height: 1.5rem;
+	padding: 0;
+	line-height: 1.5rem;
+}
+
+.obsidian-sticky-heading .HyperMD-header > .cm-header {
+	display: flex;
+	align-items: baseline;
+}
+
+.obsidian-sticky-heading .obsidian-sticky-heading_level {
+	line-height: 1;
+}
+
+.obsidian-sticky-heading .obsidian-sticky-heading_text {
+	font-size: 1.2rem;
+	line-height: 1.5rem;
+	overflow-wrap: anywhere;
+}
+
+.obsidian-sticky-heading.markdown-rendered .obsidian-sticky-heading_text :is(h1, h2, h3, h4, h5, h6) {
+	display: inline;
+	padding: 0;
+	line-height: 0;
+}
+
+/* The bar in both modes: page color, aligned with the text, thin line below. */
+
+.markdown-reading-view {
+	position: relative;
+}
+
+.markdown-source-view .obsidian-sticky-heading,
+.markdown-reading-view > .obsidian-sticky-heading {
+	box-sizing: border-box;
+	width: calc(100% - var(--sticky-heading-scrollbar, 12px));
+	padding-inline: var(--file-margins-x, var(--size-4-8));
+}
+
+.markdown-reading-view > .obsidian-sticky-heading {
+	z-index: 10;
+	font-family: var(--font-text);
+	line-height: var(--line-height-normal);
+}
+
+.markdown-source-view .obsidian-sticky-heading:has(.obsidian-sticky-heading_text),
+.markdown-reading-view > .obsidian-sticky-heading:has(.obsidian-sticky-heading_text) {
+	background-color: var(--sticky-heading-bg-color);
+	border-bottom: 1px solid var(--background-modifier-border);
+	box-shadow: var(--sticky-heading-shadow-level);
+}
+
+.markdown-source-view .obsidian-sticky-heading_inner,
+.markdown-reading-view > .obsidian-sticky-heading > .obsidian-sticky-heading_inner {
+	width: 100%;
+	max-width: none;
+	margin-inline: auto !important;
+	padding: 0;
+	background-color: transparent;
+	box-shadow: none;
+}
+
+.markdown-source-view.is-readable-line-width .obsidian-sticky-heading_inner,
+.markdown-reading-view:has(> .is-readable-line-width) > .obsidian-sticky-heading > .obsidian-sticky-heading_inner {
+	max-width: var(--file-line-width);
+}
+
+/* Phones and tablets: no scrollbar column, narrower margins. */
+
+.is-mobile {
+	--sticky-heading-scrollbar: 0px;
+	--sticky-heading-level-width: 21px;
+}
+
+.is-mobile .obsidian-sticky-heading_level {
+	font-size: 12px;
+}
+
+/* Phones: Obsidian's header floats over the note, so the headings start below it.
+   When the header hides while scrolling, they move up under the status bar. */
+
+.is-phone {
+	--sticky-heading-inset: 0px;
+	/* the label takes the whole margin and stands in its middle */
+	--sticky-heading-level-width: var(--file-margins-x, var(--size-4-6));
+}
+
+.is-phone .obsidian-sticky-heading_level {
+	text-align: center;
+}
+
+.is-phone.is-floating-nav,
+.is-phone.auto-full-screen {
+	--sticky-heading-inset: calc(var(--view-top-inset, var(--safe-area-inset-top)) + var(--view-header-height) + 8px);
+}
+
+.is-phone.is-hidden-nav {
+	--sticky-heading-inset: var(--safe-area-inset-top);
+}
+
+.is-phone .mod-root .obsidian-sticky-heading {
+	padding-top: var(--sticky-heading-inset);
+	transition: padding-top 0.3s ease-in-out;
+	pointer-events: none;
+}
+
+.is-phone .mod-root .obsidian-sticky-heading_inner {
+	pointer-events: auto;
+}
+
+/* Settings: show heading level in reading / editing mode. */
+
+.clip-heading-no-level-reading .markdown-reading-view .obsidian-sticky-heading_level,
+.clip-heading-no-level-editing .markdown-source-view .obsidian-sticky-heading_level {
+	display: none;
+}
