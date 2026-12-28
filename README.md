@@ -16,7 +16,7 @@ With **Auto-update plugins at startup** on in BRAT, new versions install themsel
 - **Show heading level in reading mode**: the small h1–h6 label, off by default.
 - **Show heading level in editing mode**: the small h1–h6 label, on by default.
 
-Click a header in the bar to jump to it.
+As you scroll, the next header pushes the current one up and takes its place. Click a header in the bar to jump to it.
 
 ## License
 

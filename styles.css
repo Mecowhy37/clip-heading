@@ -45,12 +45,21 @@ body {
 	flex-direction: column;
 }
 
-.obsidian-sticky-heading_inner > div:first-child {
-	margin-top: 6px;
+/* The next heading pushes the rows it replaces up and out, together with the lower edge of the bar.
+   Rows that stay (parents of the next heading) stand above .clip-heading-pushed, which cuts off what slides under them. */
+
+.clip-heading-pushed {
+	clip-path: inset(0 0 0 -60px);
+	pointer-events: none;
 }
 
-.obsidian-sticky-heading_inner > div:last-child {
-	margin-bottom: 6px;
+.clip-heading-pushed:first-child {
+	clip-path: inset(-6px 0 0 -60px);
+}
+
+.clip-heading-pushed > div {
+	transform: translateY(calc(-1 * var(--clip-heading-push, 0px)));
+	pointer-events: auto;
 }
 
 .obsidian-sticky-heading_level {
@@ -137,6 +146,7 @@ body {
 	width: 100%;
 	max-width: none;
 	margin-inline: auto !important;
+	box-sizing: border-box;
 	padding: 0;
 	background-color: transparent;
 	box-shadow: none;
@@ -195,4 +205,9 @@ body {
 .clip-heading-no-level-reading .markdown-reading-view .obsidian-sticky-heading_level,
 .clip-heading-no-level-editing .markdown-source-view .obsidian-sticky-heading_level {
 	display: none;
+}
+
+.obsidian-sticky-heading > .obsidian-sticky-heading_inner:has(.obsidian-sticky-heading_text) {
+	padding-block: 6px;
+	margin-bottom: calc(-1 * var(--clip-heading-push, 0px));
 }

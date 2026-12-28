@@ -2,7 +2,7 @@ import {EditorView, PluginValue, ViewPlugin, ViewUpdate} from "@codemirror/view"
 import {syntaxTree} from "@codemirror/language";
 import {StickyHeadingSettings} from "./settings";
 import {App, Component, MarkdownRenderer} from "obsidian";
-import {headingPath, stickOffset} from "./stickyPath";
+import {HeadingPosition, headingPath, isStuck, pushRows, rowsToKeep} from "./stickyPath";
 import {RowHeights} from "./rowHeights";
 
 const headingExp = /^HyperMD-header_HyperMD-header-(\d)$/
@@ -38,6 +38,9 @@ export function HeadingPlugin(settings: StickyHeadingSettings, app: App) {
 			oldHeadings: [number, string, number][]
 			settings: StickyHeadingSettings
 			rowHeights: RowHeights
+			/** Rows that stay when the next heading arrives, and where that heading is now. */
+			keep = 0
+			nextTop: number | null = null
 
 			constructor(view: EditorView) {
 				let dom = document.createElement("div");
@@ -84,7 +87,11 @@ export function HeadingPlugin(settings: StickyHeadingSettings, app: App) {
 				const dom = document.createElement("div")
 				dom.classList.add(`${OBSIDIAN_STICKY_HEADING_CLASS}_inner`)
 
-				this.headings.forEach(([level, text, line]) => {
+				const pushed = document.createElement("div")
+				pushed.classList.add("clip-heading-pushed")
+				const pushedRows = pushed.appendChild(document.createElement("div"))
+
+				this.headings.forEach(([level, text, line], i) => {
 					const header = document.createElement("div")
 					header.classList.add("HyperMD-header", `HyperMD-header-${level}`)
 					const headerContent = document.createElement("div")
@@ -102,12 +109,14 @@ export function HeadingPlugin(settings: StickyHeadingSettings, app: App) {
 					// textDom.textContent = text
 					headerContent.appendChild(textDom)
 					header.appendChild(headerContent)
-					dom.appendChild(header)
+					const rows = i < this.keep ? dom : pushedRows
+					rows.appendChild(header)
 
 					header.addEventListener("click", () => {
 						this.view.dispatch({ effects: EditorView.scrollIntoView(this.view.state.doc.line(line).from) })
 					})
 				})
+				dom.appendChild(pushed)
 				this.stickyDom.replaceChildren(dom)
 			}
 
@@ -118,18 +127,37 @@ export function HeadingPlugin(settings: StickyHeadingSettings, app: App) {
 					editorView.requestMeasure({
 						read: () => {
 							this.oldHeadings = this.headings
-							const oldHeadingsJsonStr = JSON.stringify(this.headings)
+							const oldHeadingsJsonStr = JSON.stringify([this.keep, this.headings])
 							this.findHeaders(editorView)
-							if (this.oldHeadings.length !== this.headings.length || oldHeadingsJsonStr !== JSON.stringify(this.headings)) {
+							if (this.oldHeadings.length !== this.headings.length || oldHeadingsJsonStr !== JSON.stringify([this.keep, this.headings])) {
 								headerChanged = true
 							}
 						},
 						write: () => {
 							headerChanged && this.updateStickyDom()
+							const inner = this.stickyDom.querySelector<HTMLElement>(`.${OBSIDIAN_STICKY_HEADING_CLASS}_inner`)
+							if (inner) pushRows(inner, this.nextTop)
 						}
 					})
 
 				}
+			}
+
+			/** Where the text of a heading is on screen, measured from the top of the bar. */
+			headingPosition(view: EditorView, line: number, estimate: number, inset: number): HeadingPosition {
+				const {from} = view.state.doc.line(line)
+				if (estimate > -200 && from >= view.viewport.from && from <= view.viewport.to) {
+					const {node} = view.domAtPos(from)
+					const el = (node instanceof HTMLElement ? node : node.parentElement)?.closest<HTMLElement>(".cm-line")
+					if (el) {
+						const style = getComputedStyle(el)
+						return {
+							top: el.getBoundingClientRect().top + (parseFloat(style.paddingTop) || 0) - view.scrollDOM.getBoundingClientRect().top - inset,
+							lineHeight: parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.2,
+						}
+					}
+				}
+				return {top: estimate, lineHeight: 24}
 			}
 
 			findHeaders(view: EditorView): [number, string, number][] {
@@ -139,8 +167,8 @@ export function HeadingPlugin(settings: StickyHeadingSettings, app: App) {
 				const inset = parseFloat(getComputedStyle(this.stickyDom).paddingTop) || 0
 				// position in the note that is level with the top of the bar
 				const barTop = scrollTop - getDistanceFromContentToScroller(view) + inset
-				// with prevToH1 a heading can get stuck lower, under its parents
-				const lowest = barTop + 10 + (type === "prevToH1" ? view.scrollDOM.clientHeight : 0)
+				// everything down to the bottom of the screen: the next heading pushes the bar before it gets stuck
+				const lowest = barTop + view.scrollDOM.clientHeight
 
 				const found: [number, string, number][] = []
 				const tops: number[] = []
@@ -164,10 +192,12 @@ export function HeadingPlugin(settings: StickyHeadingSettings, app: App) {
 				}
 
 				const levels = found.map(([level]) => level)
-				const barShown = this.oldHeadings.length > 0
 				const heightOf = (i: number) => this.rowHeights.get(found[i][0], found[i][1])
+				const position = (i: number): HeadingPosition => this.headingPosition(view, found[i][2], tops[i] - barTop, inset)
 				let current = -1
-				while (current + 1 < found.length && tops[current + 1] <= barTop + stickOffset(levels, current + 1, type, barShown, heightOf)) current++
+				while (current + 1 < found.length && isStuck(levels, current + 1, type, position(current + 1), heightOf)) current++
+				this.keep = rowsToKeep(levels, current, type)
+				this.nextTop = current + 1 < found.length ? position(current + 1).top : null
 				const headings = headingPath(levels, current, type).map(i => found[i])
 				this.headings = headings
 				return headings

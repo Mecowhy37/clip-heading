@@ -1,6 +1,6 @@
 import {App, Component, HeadingCache, MarkdownRenderer, MarkdownView, TFile} from "obsidian";
 import {StickyHeadingSettings} from "./settings";
-import {headingPath, stickOffset} from "./stickyPath";
+import {HeadingPosition, headingPath, isStuck, pushRows, rowsToKeep} from "./stickyPath";
 import {RowHeights} from "./rowHeights";
 
 const OBSIDIAN_STICKY_HEADING_CLASS = 'obsidian-sticky-heading';
@@ -24,6 +24,9 @@ export class ReadingHeading extends Component {
 	private content: Component | null = null;
 	private file: TFile | null = null;
 	private headings: HeadingCache[] = [];
+	/** Rows that stay when the next heading arrives, and where that heading is now. */
+	private keep = 0;
+	private nextTop: number | null = null;
 	private renderedKey = '';
 	private rowHeights: RowHeights;
 	private frame = 0;
@@ -76,6 +79,7 @@ export class ReadingHeading extends Component {
 		if (view.file !== this.file) {
 			this.file = view.file;
 			this.headings = [];
+			this.nextTop = null;
 		}
 		this.inset = parseFloat(getComputedStyle(this.stickyDom).paddingTop) || 0;
 		const found = this.findHeadings(scroller);
@@ -83,10 +87,13 @@ export class ReadingHeading extends Component {
 
 		this.stickyDom.style.setProperty('--sticky-heading-scrollbar', `${scroller.offsetWidth - scroller.clientWidth}px`);
 		this.render();
+		const inner = this.stickyDom.querySelector<HTMLElement>(`.${OBSIDIAN_STICKY_HEADING_CLASS}_inner`);
+		if (inner) pushRows(inner, this.nextTop);
 	}
 
 	/** Headings to show, or null when the position is not known yet (the note is still loading). */
 	private findHeadings(scroller: HTMLElement): HeadingCache[] | null {
+		this.nextTop = null;
 		const all = this.file && this.app.metadataCache.getFileCache(this.file)?.headings;
 		if (!all || !all.length) return [];
 		// Back at the very top: the real title is visible, so the bar is not needed.
@@ -94,25 +101,37 @@ export class ReadingHeading extends Component {
 
 		const levels = all.map(h => h.level);
 		const heightOf = (i: number) => this.rowHeights.get(all[i].level, all[i].heading);
-		const offset = (i: number) => this.inset + stickOffset(levels, i, this.settings.stickyType, this.headings.length > 0, heightOf);
 		const top = scroller.getBoundingClientRect().top;
 		const sections = this.sectionsOnPage();
 		const line = this.topLine(sections, top);
 		if (line === null) return null;
 
 		const lines = new Map(sections.map(s => [s.line, s.el] as [number, HTMLElement]));
-		const distance = (i: number): number | null => {
-			const el = lines.get(all[i].position.start.line);
-			return el ? el.getBoundingClientRect().top - top : null;
+		/** null when the heading is not on the page right now */
+		const position = (i: number): HeadingPosition | null => {
+			const section = i >= 0 && i < all.length ? lines.get(all[i].position.start.line) : undefined;
+			const el = section?.querySelector<HTMLElement>('h1, h2, h3, h4, h5, h6');
+			if (!el) return null;
+			const style = getComputedStyle(el);
+			return {
+				top: el.getBoundingClientRect().top + (parseFloat(style.paddingTop) || 0) - top - this.inset,
+				lineHeight: parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.2,
+			};
+		};
+		const stuck = (i: number): boolean | null => {
+			const p = position(i);
+			return p && isStuck(levels, i, this.settings.stickyType, p, heightOf);
 		};
 
 		let current = -1;
 		while (current + 1 < all.length && all[current + 1].position.start.line <= line) current++;
-		// The top of a note: the first line is "current", but its heading is still fully visible.
-		for (let d = current >= 0 ? distance(current) : null; d !== null && d > offset(current); d = current >= 0 ? distance(current) : null) current--;
-		// A heading that has already slid under the bar.
-		for (let d = current + 1 < all.length ? distance(current + 1) : null; d !== null && d <= offset(current + 1); d = current + 1 < all.length ? distance(current + 1) : null) current++;
+		// The first line on screen can be a heading that has not reached the bar yet.
+		while (stuck(current) === false) current--;
+		// With nested headers a heading gets stuck lower, under its parents.
+		while (stuck(current + 1)) current++;
 
+		this.keep = rowsToKeep(levels, current, this.settings.stickyType);
+		this.nextTop = position(current + 1)?.top ?? null;
 		return headingPath(levels, current, this.settings.stickyType).map(i => all[i]);
 	}
 
@@ -149,21 +168,24 @@ export class ReadingHeading extends Component {
 	}
 
 	private render() {
-		const key = JSON.stringify([this.file?.path, this.headings.map(h => [h.level, h.heading, h.position.start.line])]);
+		const key = JSON.stringify([this.file?.path, this.keep, this.headings.map(h => [h.level, h.heading, h.position.start.line])]);
 		if (key === this.renderedKey) return;
 		this.renderedKey = key;
 
 		if (this.content) this.removeChild(this.content);
 		const content = this.content = this.addChild(new Component());
 		const dom = createDiv({cls: `${OBSIDIAN_STICKY_HEADING_CLASS}_inner`});
-		for (const h of this.headings) {
-			const header = dom.createDiv({cls: ['HyperMD-header', `HyperMD-header-${h.level}`]});
+		const pushed = createDiv({cls: 'clip-heading-pushed'});
+		const pushedRows = pushed.createDiv();
+		this.headings.forEach((h, i) => {
+			const header = (i < this.keep ? dom : pushedRows).createDiv({cls: ['HyperMD-header', `HyperMD-header-${h.level}`]});
 			const headerContent = header.createDiv({cls: ['cm-header', `cm-header-${h.level}`]});
 			headerContent.createDiv({cls: `${OBSIDIAN_STICKY_HEADING_CLASS}_level`, text: `h${h.level}`});
 			const text = headerContent.createDiv({cls: `${OBSIDIAN_STICKY_HEADING_CLASS}_text`});
 			void MarkdownRenderer.render(this.app, `${'#'.repeat(h.level)} ${h.heading}`, text, this.file?.path ?? '', content);
 			header.addEventListener('click', () => this.jumpTo(h.position.start.line));
-		}
+		});
+		dom.appendChild(pushed);
 		this.stickyDom.replaceChildren(dom);
 	}
 }
