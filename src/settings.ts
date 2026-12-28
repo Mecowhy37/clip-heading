@@ -5,12 +5,14 @@ export interface StickyHeadingSettings {
 	stickyType: string;
 	showLevelReading: boolean;
 	showLevelEditing: boolean;
+	showBottomBorder: boolean;
 }
 
 export const DEFAULT_SETTINGS: StickyHeadingSettings = {
 	stickyType: "prev",
 	showLevelReading: false,
-	showLevelEditing: true
+	showLevelEditing: true,
+	showBottomBorder: true
 }
 
 export class StickyHeadingSettingTab extends PluginSettingTab {
@@ -57,6 +59,17 @@ export class StickyHeadingSettingTab extends PluginSettingTab {
 				toggle.setValue(this.plugin.settings.showLevelEditing);
 				toggle.onChange(async (value) => {
 					this.plugin.settings.showLevelEditing = value;
+					await this.plugin.saveSettings(this.plugin.settings);
+				});
+			})
+
+		new Setting(containerEl)
+			.setName('Show bottom border')
+			.setDesc('The thin line under the headers.')
+			.addToggle(toggle => {
+				toggle.setValue(this.plugin.settings.showBottomBorder);
+				toggle.onChange(async (value) => {
+					this.plugin.settings.showBottomBorder = value;
 					await this.plugin.saveSettings(this.plugin.settings);
 				});
 			})

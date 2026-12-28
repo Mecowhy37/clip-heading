@@ -1,6 +1,6 @@
 {
   "name": "clip-heading",
-  "version": "1.6.1",
+  "version": "1.6.2",
   "description": "Obsidian plugin that keeps the header of the current section at the top of the note.",
   "main": "main.js",
   "scripts": {

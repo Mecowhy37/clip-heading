@@ -15,6 +15,7 @@ With **Auto-update plugins at startup** on in BRAT, new versions install themsel
 - **Headers**: *One header* shows only the section you are in, *Nested headers* also shows the sections above it.
 - **Show heading level in reading mode**: the small h1–h6 label, off by default.
 - **Show heading level in editing mode**: the small h1–h6 label, on by default.
+- **Show bottom border**: the thin line under the headers, on by default.
 
 As you scroll, the next header pushes the current one up and takes its place. Click a header in the bar to jump to it.
 

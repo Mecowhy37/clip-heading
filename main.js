@@ -466,7 +466,8 @@ var import_obsidian3 = require("obsidian");
 var DEFAULT_SETTINGS = {
   stickyType: "prev",
   showLevelReading: false,
-  showLevelEditing: true
+  showLevelEditing: true,
+  showBottomBorder: true
 };
 var StickyHeadingSettingTab = class extends import_obsidian3.PluginSettingTab {
   constructor(app, plugin) {
@@ -499,6 +500,13 @@ var StickyHeadingSettingTab = class extends import_obsidian3.PluginSettingTab {
         await this.plugin.saveSettings(this.plugin.settings);
       });
     });
+    new import_obsidian3.Setting(containerEl).setName("Show bottom border").setDesc("The thin line under the headers.").addToggle((toggle) => {
+      toggle.setValue(this.plugin.settings.showBottomBorder);
+      toggle.onChange(async (value) => {
+        this.plugin.settings.showBottomBorder = value;
+        await this.plugin.saveSettings(this.plugin.settings);
+      });
+    });
   }
 };
 
@@ -510,7 +518,7 @@ var StickyHeadingPlugin = class extends import_obsidian4.Plugin {
   }
   async onload() {
     await this.loadSettings();
-    this.applyLevelSettings();
+    this.applyDisplaySettings();
     this.addSettingTab(new StickyHeadingSettingTab(this.app, this));
     this.registerEditorExtension([HeadingPlugin(this.settings, this.app)]);
     const refresh = () => this.refreshReadingBars();
@@ -529,11 +537,12 @@ var StickyHeadingPlugin = class extends import_obsidian4.Plugin {
   }
   onunload() {
     this.readingBars.clear();
-    document.body.classList.remove("clip-heading-no-level-reading", "clip-heading-no-level-editing");
+    document.body.classList.remove("clip-heading-no-level-reading", "clip-heading-no-level-editing", "clip-heading-no-border");
   }
-  applyLevelSettings() {
+  applyDisplaySettings() {
     document.body.classList.toggle("clip-heading-no-level-reading", !this.settings.showLevelReading);
     document.body.classList.toggle("clip-heading-no-level-editing", !this.settings.showLevelEditing);
+    document.body.classList.toggle("clip-heading-no-border", !this.settings.showBottomBorder);
   }
   /** One bar per open note; bars of closed notes are removed. */
   refreshReadingBars() {
@@ -562,7 +571,7 @@ var StickyHeadingPlugin = class extends import_obsidian4.Plugin {
   }
   async saveSettings(settings) {
     Object.assign(this.settings, settings);
-    this.applyLevelSettings();
+    this.applyDisplaySettings();
     await this.saveData(this.settings);
     this.refreshReadingBars();
   }

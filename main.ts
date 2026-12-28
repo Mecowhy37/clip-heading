@@ -11,7 +11,7 @@ export default class StickyHeadingPlugin extends Plugin {
 
 	async onload() {
 		await this.loadSettings();
-		this.applyLevelSettings();
+		this.applyDisplaySettings();
 		this.addSettingTab(new StickyHeadingSettingTab(this.app, this));
 
 		this.registerEditorExtension([HeadingPlugin(this.settings,this.app)])
@@ -35,12 +35,13 @@ export default class StickyHeadingPlugin extends Plugin {
 
 	onunload() {
 		this.readingBars.clear();
-		document.body.classList.remove('clip-heading-no-level-reading', 'clip-heading-no-level-editing');
+		document.body.classList.remove('clip-heading-no-level-reading', 'clip-heading-no-level-editing', 'clip-heading-no-border');
 	}
 
-	applyLevelSettings() {
+	applyDisplaySettings() {
 		document.body.classList.toggle('clip-heading-no-level-reading', !this.settings.showLevelReading);
 		document.body.classList.toggle('clip-heading-no-level-editing', !this.settings.showLevelEditing);
+		document.body.classList.toggle('clip-heading-no-border', !this.settings.showBottomBorder);
 	}
 
 	/** One bar per open note; bars of closed notes are removed. */
@@ -68,7 +69,7 @@ export default class StickyHeadingPlugin extends Plugin {
 
 	async saveSettings(settings: any) {
 		Object.assign(this.settings, settings)
-		this.applyLevelSettings();
+		this.applyDisplaySettings();
 		await this.saveData(this.settings);
 		this.refreshReadingBars();
 	}

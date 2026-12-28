@@ -125,9 +125,7 @@ body {
 .markdown-reading-view > .obsidian-sticky-heading {
 	box-sizing: border-box;
 	width: calc(100% - var(--sticky-heading-scrollbar, 12px));
-	padding-inline: 0;
-	/* the note's side margins; the bar never comes closer to the edge */
-	--sticky-heading-room: calc(100% - 2 * var(--file-margins-x, var(--size-4-8)));
+	padding-inline: var(--file-margins-x, var(--size-4-8));
 }
 
 .markdown-reading-view > .obsidian-sticky-heading {
@@ -143,10 +141,17 @@ body {
 	box-shadow: var(--sticky-heading-shadow-level);
 }
 
+/* transparent, not removed: the bar keeps its height */
+.clip-heading-no-border .markdown-source-view .obsidian-sticky-heading:has(.obsidian-sticky-heading_text),
+.clip-heading-no-border .markdown-reading-view > .obsidian-sticky-heading:has(.obsidian-sticky-heading_text) {
+	border-bottom-color: transparent;
+	box-shadow: none;
+}
+
 .markdown-source-view .obsidian-sticky-heading_inner,
 .markdown-reading-view > .obsidian-sticky-heading > .obsidian-sticky-heading_inner {
 	width: 100%;
-	max-width: var(--sticky-heading-room);
+	max-width: none;
 	margin-inline: auto !important;
 	box-sizing: border-box;
 	padding: 0;
@@ -156,8 +161,7 @@ body {
 
 .markdown-source-view.is-readable-line-width .obsidian-sticky-heading_inner,
 .markdown-reading-view:has(> .is-readable-line-width) > .obsidian-sticky-heading > .obsidian-sticky-heading_inner {
-	/* --line-width and --max-width: themes with their own text width, such as Minimal */
-	max-width: min(var(--line-width, var(--file-line-width)), var(--max-width, 100%), var(--sticky-heading-room));
+	max-width: var(--file-line-width);
 }
 
 /* Phones and tablets: no scrollbar column, narrower margins. */
