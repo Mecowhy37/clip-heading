@@ -1,9 +1,10 @@
 import {EditorView, PluginValue, ViewPlugin, ViewUpdate} from "@codemirror/view";
 import {syntaxTree} from "@codemirror/language";
-import {StickyHeadingSettings} from "./settings";
+import {StickyHeadingSettings, topSpacePx} from "./settings";
 import {App, Component, MarkdownRenderer} from "obsidian";
 import {headingPath, stickOffset} from "./stickyPath";
 import {RowHeights} from "./rowHeights";
+import {matchTextColumn} from "./textColumn";
 
 const headingExp = /^HyperMD-header_HyperMD-header-(\d)$/
 // 如果要修改的话，要同时修改css中的样式
@@ -66,7 +67,7 @@ export function HeadingPlugin(settings: StickyHeadingSettings, app: App) {
 			}
 
 			update(update: ViewUpdate) {
-				if (update.docChanged || update.viewportChanged || update.heightChanged) {
+				if (update.docChanged || update.viewportChanged || update.heightChanged || update.geometryChanged) {
 					this.updateHeaders(update.view);
 				}
 			}
@@ -119,6 +120,7 @@ export function HeadingPlugin(settings: StickyHeadingSettings, app: App) {
 						read: () => {
 							this.oldHeadings = this.headings
 							const oldHeadingsJsonStr = JSON.stringify(this.headings)
+							matchTextColumn(this.stickyDom, editorView.contentDOM, 'editing')
 							this.findHeaders(editorView)
 							if (this.oldHeadings.length !== this.headings.length || oldHeadingsJsonStr !== JSON.stringify(this.headings)) {
 								headerChanged = true
@@ -140,7 +142,7 @@ export function HeadingPlugin(settings: StickyHeadingSettings, app: App) {
 				// position in the note that is level with the top of the bar
 				const barTop = scrollTop - getDistanceFromContentToScroller(view) + inset
 				// with prevToH1 a heading can get stuck lower, under its parents
-				const lowest = barTop + 10 + (type === "prevToH1" ? view.scrollDOM.clientHeight : 0)
+				const lowest = barTop + topSpacePx(settings) + 4 + (type === "prevToH1" ? view.scrollDOM.clientHeight : 0)
 
 				const found: [number, string, number][] = []
 				const tops: number[] = []
@@ -167,7 +169,7 @@ export function HeadingPlugin(settings: StickyHeadingSettings, app: App) {
 				const barShown = this.oldHeadings.length > 0
 				const heightOf = (i: number) => this.rowHeights.get(found[i][0], found[i][1])
 				let current = -1
-				while (current + 1 < found.length && tops[current + 1] <= barTop + stickOffset(levels, current + 1, type, barShown, heightOf)) current++
+				while (current + 1 < found.length && tops[current + 1] <= barTop + stickOffset(levels, current + 1, type, barShown, topSpacePx(settings), heightOf)) current++
 				const headings = headingPath(levels, current, type).map(i => found[i])
 				this.headings = headings
 				return headings

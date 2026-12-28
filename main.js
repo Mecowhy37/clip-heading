@@ -32,7 +32,71 @@ var import_obsidian4 = require("obsidian");
 // src/HeadingPlugin.ts
 var import_view = require("@codemirror/view");
 var import_language = require("@codemirror/language");
+
+// src/settings.ts
 var import_obsidian = require("obsidian");
+var DEFAULT_SETTINGS = {
+  stickyType: "prev",
+  showLevelReading: false,
+  showLevelEditing: true,
+  showBottomBorder: true,
+  topSpace: 3
+};
+function topSpacePx(settings) {
+  return settings.topSpace * 2;
+}
+var StickyHeadingSettingTab = class extends import_obsidian.PluginSettingTab {
+  constructor(app, plugin) {
+    super(app, plugin);
+    this.plugin = plugin;
+  }
+  display() {
+    const { containerEl } = this;
+    containerEl.empty();
+    new import_obsidian.Setting(containerEl).setName("Headers").setDesc("One header: only the section you are in. Nested headers: also the sections above it.").addDropdown((dropdown) => {
+      dropdown.addOption("prev", "One header");
+      dropdown.addOption("prevToH1", "Nested headers");
+      dropdown.setValue(this.plugin.settings.stickyType);
+      dropdown.onChange(async (value) => {
+        this.plugin.settings.stickyType = value;
+        await this.plugin.saveSettings(this.plugin.settings);
+      });
+    });
+    new import_obsidian.Setting(containerEl).setName("Space from top").setDesc("How far the headers are from the top edge. 0 is right at the edge, 3 is the default.").addSlider((slider) => {
+      slider.setLimits(0, 10, 1);
+      slider.setValue(this.plugin.settings.topSpace);
+      slider.setDynamicTooltip();
+      slider.onChange(async (value) => {
+        this.plugin.settings.topSpace = value;
+        await this.plugin.saveSettings(this.plugin.settings);
+      });
+    });
+    new import_obsidian.Setting(containerEl).setName("Show heading level in reading mode").setDesc("The small h1\u2013h6 label next to the header.").addToggle((toggle) => {
+      toggle.setValue(this.plugin.settings.showLevelReading);
+      toggle.onChange(async (value) => {
+        this.plugin.settings.showLevelReading = value;
+        await this.plugin.saveSettings(this.plugin.settings);
+      });
+    });
+    new import_obsidian.Setting(containerEl).setName("Show heading level in editing mode").setDesc("The small h1\u2013h6 label next to the header.").addToggle((toggle) => {
+      toggle.setValue(this.plugin.settings.showLevelEditing);
+      toggle.onChange(async (value) => {
+        this.plugin.settings.showLevelEditing = value;
+        await this.plugin.saveSettings(this.plugin.settings);
+      });
+    });
+    new import_obsidian.Setting(containerEl).setName("Show bottom border").setDesc("The thin line under the headers.").addToggle((toggle) => {
+      toggle.setValue(this.plugin.settings.showBottomBorder);
+      toggle.onChange(async (value) => {
+        this.plugin.settings.showBottomBorder = value;
+        await this.plugin.saveSettings(this.plugin.settings);
+      });
+    });
+  }
+};
+
+// src/HeadingPlugin.ts
+var import_obsidian2 = require("obsidian");
 
 // src/stickyPath.ts
 function headingPath(levels, current, stickyType) {
@@ -50,8 +114,8 @@ function headingPath(levels, current, stickyType) {
   }
   return path;
 }
-function stickOffset(levels, index, stickyType, barShown, heightOf) {
-  const base = barShown || index > 0 ? 10 : -10;
+function stickOffset(levels, index, stickyType, barShown, topSpace, heightOf) {
+  const base = barShown || index > 0 ? topSpace + 4 : -10;
   return headingPath(levels, index, stickyType).slice(0, -1).reduce((sum, parent) => sum + heightOf(parent), base);
 }
 
@@ -109,6 +173,30 @@ var RowHeights = class {
   }
 };
 
+// src/textColumn.ts
+var READING = [":scope > :is(.el-p, .el-h1, .el-h2, .el-h3, .el-h4, .el-h5, .el-h6)", ":scope > :is(.el-ul, .el-ol)"];
+var EDITING = [":scope > .cm-line:not(.HyperMD-list-line, .HyperMD-quote, .HyperMD-codeblock)", ":scope > .cm-line"];
+function matchTextColumn(stickyDom, content, mode) {
+  if (!content)
+    return;
+  for (const selector of mode === "reading" ? READING : EDITING) {
+    const line = content.querySelector(selector);
+    const text = line == null ? void 0 : line.getBoundingClientRect();
+    if (!text || !text.width)
+      continue;
+    const left = text.left - stickyDom.getBoundingClientRect().left;
+    setLength(stickyDom, "--clip-heading-left", left);
+    setLength(stickyDom, "--clip-heading-width", text.width);
+    stickyDom.classList.add("clip-heading-matched");
+    return;
+  }
+}
+function setLength(el, name, value) {
+  const old = parseFloat(el.style.getPropertyValue(name));
+  if (!(Math.abs(old - value) < 0.1))
+    el.style.setProperty(name, `${value}px`);
+}
+
 // src/HeadingPlugin.ts
 var headingExp = /^HyperMD-header_HyperMD-header-(\d)$/;
 var OBSIDIAN_STICKY_HEADING_CLASS = "obsidian-sticky-heading";
@@ -149,7 +237,7 @@ function HeadingPlugin(settings, app) {
         this.updateHeaders(view);
       }
       update(update) {
-        if (update.docChanged || update.viewportChanged || update.heightChanged) {
+        if (update.docChanged || update.viewportChanged || update.heightChanged || update.geometryChanged) {
           this.updateHeaders(update.view);
         }
       }
@@ -173,7 +261,7 @@ function HeadingPlugin(settings, app) {
           headerContent.appendChild(levelDom);
           const textDom = document.createElement("div");
           textDom.classList.add(`${OBSIDIAN_STICKY_HEADING_CLASS}_text`);
-          import_obsidian.MarkdownRenderer.render(app, text, textDom, "", new import_obsidian.Component());
+          import_obsidian2.MarkdownRenderer.render(app, text, textDom, "", new import_obsidian2.Component());
           headerContent.appendChild(textDom);
           header.appendChild(headerContent);
           dom.appendChild(header);
@@ -191,6 +279,7 @@ function HeadingPlugin(settings, app) {
             read: () => {
               this.oldHeadings = this.headings;
               const oldHeadingsJsonStr = JSON.stringify(this.headings);
+              matchTextColumn(this.stickyDom, editorView.contentDOM, "editing");
               this.findHeaders(editorView);
               if (this.oldHeadings.length !== this.headings.length || oldHeadingsJsonStr !== JSON.stringify(this.headings)) {
                 headerChanged = true;
@@ -207,7 +296,7 @@ function HeadingPlugin(settings, app) {
         const type = settings.stickyType;
         const inset = parseFloat(getComputedStyle(this.stickyDom).paddingTop) || 0;
         const barTop = scrollTop - getDistanceFromContentToScroller(view) + inset;
-        const lowest = barTop + 10 + (type === "prevToH1" ? view.scrollDOM.clientHeight : 0);
+        const lowest = barTop + topSpacePx(settings) + 4 + (type === "prevToH1" ? view.scrollDOM.clientHeight : 0);
         const found = [];
         const tops = [];
         if (scrollTop > 0 && lowest > 0) {
@@ -232,7 +321,7 @@ function HeadingPlugin(settings, app) {
         const barShown = this.oldHeadings.length > 0;
         const heightOf = (i) => this.rowHeights.get(found[i][0], found[i][1]);
         let current = -1;
-        while (current + 1 < found.length && tops[current + 1] <= barTop + stickOffset(levels, current + 1, type, barShown, heightOf))
+        while (current + 1 < found.length && tops[current + 1] <= barTop + stickOffset(levels, current + 1, type, barShown, topSpacePx(settings), heightOf))
           current++;
         const headings = headingPath(levels, current, type).map((i) => found[i]);
         this.headings = headings;
@@ -243,9 +332,9 @@ function HeadingPlugin(settings, app) {
 }
 
 // src/ReadingHeading.ts
-var import_obsidian2 = require("obsidian");
+var import_obsidian3 = require("obsidian");
 var OBSIDIAN_STICKY_HEADING_CLASS2 = "obsidian-sticky-heading";
-var ReadingHeading = class extends import_obsidian2.Component {
+var ReadingHeading = class extends import_obsidian3.Component {
   constructor(app, view, settings) {
     super();
     this.content = null;
@@ -297,10 +386,11 @@ var ReadingHeading = class extends import_obsidian2.Component {
       this.headings = [];
     }
     this.inset = parseFloat(getComputedStyle(this.stickyDom).paddingTop) || 0;
+    this.stickyDom.style.setProperty("--sticky-heading-scrollbar", `${scroller.offsetWidth - scroller.clientWidth}px`);
+    matchTextColumn(this.stickyDom, scroller.querySelector(":scope > .markdown-preview-sizer"), "reading");
     const found = this.findHeadings(scroller);
     if (found)
       this.headings = found;
-    this.stickyDom.style.setProperty("--sticky-heading-scrollbar", `${scroller.offsetWidth - scroller.clientWidth}px`);
     this.render();
   }
   /** Headings to show, or null when the position is not known yet (the note is still loading). */
@@ -313,7 +403,7 @@ var ReadingHeading = class extends import_obsidian2.Component {
       return [];
     const levels = all.map((h) => h.level);
     const heightOf = (i) => this.rowHeights.get(all[i].level, all[i].heading);
-    const offset = (i) => this.inset + stickOffset(levels, i, this.settings.stickyType, this.headings.length > 0, heightOf);
+    const offset = (i) => this.inset + stickOffset(levels, i, this.settings.stickyType, this.headings.length > 0, topSpacePx(this.settings), heightOf);
     const top = scroller.getBoundingClientRect().top;
     const sections = this.sectionsOnPage();
     const line = this.topLine(sections, top);
@@ -374,66 +464,17 @@ var ReadingHeading = class extends import_obsidian2.Component {
     this.renderedKey = key;
     if (this.content)
       this.removeChild(this.content);
-    const content = this.content = this.addChild(new import_obsidian2.Component());
+    const content = this.content = this.addChild(new import_obsidian3.Component());
     const dom = createDiv({ cls: `${OBSIDIAN_STICKY_HEADING_CLASS2}_inner` });
     for (const h of this.headings) {
       const header = dom.createDiv({ cls: ["HyperMD-header", `HyperMD-header-${h.level}`] });
       const headerContent = header.createDiv({ cls: ["cm-header", `cm-header-${h.level}`] });
       headerContent.createDiv({ cls: `${OBSIDIAN_STICKY_HEADING_CLASS2}_level`, text: `h${h.level}` });
       const text = headerContent.createDiv({ cls: `${OBSIDIAN_STICKY_HEADING_CLASS2}_text` });
-      void import_obsidian2.MarkdownRenderer.render(this.app, `${"#".repeat(h.level)} ${h.heading}`, text, (_c = (_b = this.file) == null ? void 0 : _b.path) != null ? _c : "", content);
+      void import_obsidian3.MarkdownRenderer.render(this.app, `${"#".repeat(h.level)} ${h.heading}`, text, (_c = (_b = this.file) == null ? void 0 : _b.path) != null ? _c : "", content);
       header.addEventListener("click", () => this.jumpTo(h.position.start.line));
     }
     this.stickyDom.replaceChildren(dom);
-  }
-};
-
-// src/settings.ts
-var import_obsidian3 = require("obsidian");
-var DEFAULT_SETTINGS = {
-  stickyType: "prev",
-  showLevelReading: false,
-  showLevelEditing: true,
-  showBottomBorder: true
-};
-var StickyHeadingSettingTab = class extends import_obsidian3.PluginSettingTab {
-  constructor(app, plugin) {
-    super(app, plugin);
-    this.plugin = plugin;
-  }
-  display() {
-    const { containerEl } = this;
-    containerEl.empty();
-    new import_obsidian3.Setting(containerEl).setName("Headers").setDesc("One header: only the section you are in. Nested headers: also the sections above it.").addDropdown((dropdown) => {
-      dropdown.addOption("prev", "One header");
-      dropdown.addOption("prevToH1", "Nested headers");
-      dropdown.setValue(this.plugin.settings.stickyType);
-      dropdown.onChange(async (value) => {
-        this.plugin.settings.stickyType = value;
-        await this.plugin.saveSettings(this.plugin.settings);
-      });
-    });
-    new import_obsidian3.Setting(containerEl).setName("Show heading level in reading mode").setDesc("The small h1\u2013h6 label next to the header.").addToggle((toggle) => {
-      toggle.setValue(this.plugin.settings.showLevelReading);
-      toggle.onChange(async (value) => {
-        this.plugin.settings.showLevelReading = value;
-        await this.plugin.saveSettings(this.plugin.settings);
-      });
-    });
-    new import_obsidian3.Setting(containerEl).setName("Show heading level in editing mode").setDesc("The small h1\u2013h6 label next to the header.").addToggle((toggle) => {
-      toggle.setValue(this.plugin.settings.showLevelEditing);
-      toggle.onChange(async (value) => {
-        this.plugin.settings.showLevelEditing = value;
-        await this.plugin.saveSettings(this.plugin.settings);
-      });
-    });
-    new import_obsidian3.Setting(containerEl).setName("Show bottom border").setDesc("The thin line under the headers.").addToggle((toggle) => {
-      toggle.setValue(this.plugin.settings.showBottomBorder);
-      toggle.onChange(async (value) => {
-        this.plugin.settings.showBottomBorder = value;
-        await this.plugin.saveSettings(this.plugin.settings);
-      });
-    });
   }
 };
 
@@ -465,11 +506,13 @@ var StickyHeadingPlugin = class extends import_obsidian4.Plugin {
   onunload() {
     this.readingBars.clear();
     document.body.classList.remove("clip-heading-no-level-reading", "clip-heading-no-level-editing", "clip-heading-no-border");
+    document.body.style.removeProperty("--clip-heading-top-space");
   }
   applyDisplaySettings() {
     document.body.classList.toggle("clip-heading-no-level-reading", !this.settings.showLevelReading);
     document.body.classList.toggle("clip-heading-no-level-editing", !this.settings.showLevelEditing);
     document.body.classList.toggle("clip-heading-no-border", !this.settings.showBottomBorder);
+    document.body.style.setProperty("--clip-heading-top-space", `${topSpacePx(this.settings)}px`);
   }
   /** One bar per open note; bars of closed notes are removed. */
   refreshReadingBars() {

@@ -6,13 +6,20 @@ export interface StickyHeadingSettings {
 	showLevelReading: boolean;
 	showLevelEditing: boolean;
 	showBottomBorder: boolean;
+	topSpace: number;
 }
 
 export const DEFAULT_SETTINGS: StickyHeadingSettings = {
 	stickyType: "prev",
 	showLevelReading: false,
 	showLevelEditing: true,
-	showBottomBorder: true
+	showBottomBorder: true,
+	topSpace: 3
+}
+
+/** The setting has no unit; one step is 2px. */
+export function topSpacePx(settings: StickyHeadingSettings): number {
+	return settings.topSpace * 2;
 }
 
 export class StickyHeadingSettingTab extends PluginSettingTab {
@@ -37,6 +44,19 @@ export class StickyHeadingSettingTab extends PluginSettingTab {
 				dropdown.setValue(this.plugin.settings.stickyType);
 				dropdown.onChange(async (value) => {
 					this.plugin.settings.stickyType = value;
+					await this.plugin.saveSettings(this.plugin.settings);
+				});
+			})
+
+		new Setting(containerEl)
+			.setName('Space from top')
+			.setDesc('How far the headers are from the top edge. 0 is right at the edge, 3 is the default.')
+			.addSlider(slider => {
+				slider.setLimits(0, 10, 1);
+				slider.setValue(this.plugin.settings.topSpace);
+				slider.setDynamicTooltip();
+				slider.onChange(async (value) => {
+					this.plugin.settings.topSpace = value;
 					await this.plugin.saveSettings(this.plugin.settings);
 				});
 			})

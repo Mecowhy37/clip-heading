@@ -1,7 +1,7 @@
 {
   "id": "sticky-headings-reading",
   "name": "Clip Heading",
-  "version": "1.6.3",
+  "version": "1.7.0",
   "minAppVersion": "1.5.3",
   "description": "Keeps the header of the current section at the top of the note, in reading and editing mode.",
   "author": "Mecowhy37",

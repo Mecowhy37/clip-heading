@@ -46,7 +46,7 @@ body {
 }
 
 .obsidian-sticky-heading_inner > div:first-child {
-	margin-top: 6px;
+	margin-top: var(--clip-heading-top-space, 6px);
 }
 
 .obsidian-sticky-heading_inner > div:last-child {
@@ -154,6 +154,21 @@ body {
 	max-width: var(--file-line-width);
 }
 
+/* The text column has been measured (textColumn.ts): the headers take exactly its place. */
+
+.markdown-source-view .obsidian-sticky-heading.clip-heading-matched,
+.markdown-reading-view > .obsidian-sticky-heading.clip-heading-matched {
+	padding-inline: 0;
+}
+
+.markdown-source-view .obsidian-sticky-heading.clip-heading-matched > .obsidian-sticky-heading_inner,
+.markdown-reading-view > .obsidian-sticky-heading.clip-heading-matched > .obsidian-sticky-heading_inner {
+	width: var(--clip-heading-width);
+	max-width: none;
+	margin-left: var(--clip-heading-left) !important;
+	margin-right: 0 !important;
+}
+
 /* Phones and tablets: no scrollbar column, narrower margins. */
 
 .is-mobile {
@@ -172,6 +187,11 @@ body {
 	--sticky-heading-inset: 0px;
 	/* the label takes the whole margin and stands in its middle */
 	--sticky-heading-level-width: var(--file-margins-x, var(--size-4-6));
+}
+
+.is-phone .obsidian-sticky-heading.clip-heading-matched {
+	/* never wider than the real margin of the note */
+	--sticky-heading-level-width: min(var(--clip-heading-left), var(--file-margins-x, var(--size-4-6)));
 }
 
 .is-phone .obsidian-sticky-heading_level {

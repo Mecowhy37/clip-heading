@@ -1,7 +1,8 @@
 import {App, Component, HeadingCache, MarkdownRenderer, MarkdownView, TFile} from "obsidian";
-import {StickyHeadingSettings} from "./settings";
+import {StickyHeadingSettings, topSpacePx} from "./settings";
 import {headingPath, stickOffset} from "./stickyPath";
 import {RowHeights} from "./rowHeights";
+import {matchTextColumn} from "./textColumn";
 
 const OBSIDIAN_STICKY_HEADING_CLASS = 'obsidian-sticky-heading';
 
@@ -78,10 +79,11 @@ export class ReadingHeading extends Component {
 			this.headings = [];
 		}
 		this.inset = parseFloat(getComputedStyle(this.stickyDom).paddingTop) || 0;
+		this.stickyDom.style.setProperty('--sticky-heading-scrollbar', `${scroller.offsetWidth - scroller.clientWidth}px`);
+		matchTextColumn(this.stickyDom, scroller.querySelector<HTMLElement>(':scope > .markdown-preview-sizer'), 'reading');
 		const found = this.findHeadings(scroller);
 		if (found) this.headings = found;
 
-		this.stickyDom.style.setProperty('--sticky-heading-scrollbar', `${scroller.offsetWidth - scroller.clientWidth}px`);
 		this.render();
 	}
 
@@ -94,7 +96,7 @@ export class ReadingHeading extends Component {
 
 		const levels = all.map(h => h.level);
 		const heightOf = (i: number) => this.rowHeights.get(all[i].level, all[i].heading);
-		const offset = (i: number) => this.inset + stickOffset(levels, i, this.settings.stickyType, this.headings.length > 0, heightOf);
+		const offset = (i: number) => this.inset + stickOffset(levels, i, this.settings.stickyType, this.headings.length > 0, topSpacePx(this.settings), heightOf);
 		const top = scroller.getBoundingClientRect().top;
 		const sections = this.sectionsOnPage();
 		const line = this.topLine(sections, top);

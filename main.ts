@@ -2,7 +2,7 @@ import {MarkdownView, Plugin} from 'obsidian';
 import {HeadingPlugin} from "./src/HeadingPlugin";
 import {ReadingHeading} from "./src/ReadingHeading";
 import {resetRowHeights} from "./src/rowHeights";
-import {DEFAULT_SETTINGS, StickyHeadingSettings, StickyHeadingSettingTab} from "./src/settings";
+import {DEFAULT_SETTINGS, StickyHeadingSettings, StickyHeadingSettingTab, topSpacePx} from "./src/settings";
 
 
 export default class StickyHeadingPlugin extends Plugin {
@@ -36,12 +36,14 @@ export default class StickyHeadingPlugin extends Plugin {
 	onunload() {
 		this.readingBars.clear();
 		document.body.classList.remove('clip-heading-no-level-reading', 'clip-heading-no-level-editing', 'clip-heading-no-border');
+		document.body.style.removeProperty('--clip-heading-top-space');
 	}
 
 	applyDisplaySettings() {
 		document.body.classList.toggle('clip-heading-no-level-reading', !this.settings.showLevelReading);
 		document.body.classList.toggle('clip-heading-no-level-editing', !this.settings.showLevelEditing);
 		document.body.classList.toggle('clip-heading-no-border', !this.settings.showBottomBorder);
+		document.body.style.setProperty('--clip-heading-top-space', `${topSpacePx(this.settings)}px`);
 	}
 
 	/** One bar per open note; bars of closed notes are removed. */

@@ -18,8 +18,8 @@ export function headingPath(levels: number[], current: number, stickyType: strin
  * It must not depend on what the bar shows right now. If it did, a new heading would change the height of the bar,
  * the height would change the heading, and the bar would flicker.
  */
-export function stickOffset(levels: number[], index: number, stickyType: string, barShown: boolean, heightOf: (index: number) => number): number {
+export function stickOffset(levels: number[], index: number, stickyType: string, barShown: boolean, topSpace: number, heightOf: (index: number) => number): number {
 	// The first heading waits until it has left the top edge.
-	const base = barShown || index > 0 ? 10 : -10;
+	const base = barShown || index > 0 ? topSpace + 4 : -10;
 	return headingPath(levels, index, stickyType).slice(0, -1).reduce((sum, parent) => sum + heightOf(parent), base);
 }
